@@ -1,0 +1,583 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>YouTube TTS Automation</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: #f5f5f5; }
+        .container { max-width: 1200px; margin: 0 auto; padding: 20px; }
+        .header { background: #2c3e50; color: white; padding: 20px; border-radius: 10px; margin-bottom: 30px; }
+        .form-section { background: white; padding: 30px; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); margin-bottom: 30px; }
+        .form-group { margin-bottom: 20px; }
+        label { display: block; margin-bottom: 8px; font-weight: 600; color: #333; }
+        input[type="text"], textarea, select { width: 100%; padding: 12px; border: 2px solid #ddd; border-radius: 6px; font-size: 14px; }
+        textarea { min-height: 200px; resize: vertical; font-family: inherit; }
+        .btn { background: #3498db; color: white; padding: 12px 30px; border: none; border-radius: 6px; cursor: pointer; font-size: 16px; font-weight: 600; }
+        .btn:hover { background: #2980b9; }
+        .btn:disabled { background: #bdc3c7; cursor: not-allowed; }
+        .jobs-section { background: white; padding: 30px; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
+        .job-item { border: 1px solid #eee; border-radius: 6px; padding: 15px; margin-bottom: 15px; }
+        .job-header { display: flex; justify-content: between; align-items: center; margin-bottom: 10px; }
+        .job-name { font-weight: 600; color: #2c3e50; }
+        .job-status { padding: 4px 12px; border-radius: 20px; font-size: 12px; font-weight: 600; }
+        .status-pending { background: #f39c12; color: white; }
+        .status-processing { background: #3498db; color: white; }
+        .status-completed { background: #27ae60; color: white; }
+        .status-error { background: #e74c3c; color: white; }
+        .job-message { color: #666; font-size: 14px; margin-bottom: 10px; }
+        .job-actions { display: flex; gap: 10px; }
+        .btn-small { padding: 6px 15px; font-size: 12px; }
+        .btn-success { background: #27ae60; }
+        .btn-success:hover { background: #229954; }
+        .loading { display: none; text-align: center; margin: 20px 0; }
+        .progress-bar { width: 100%; height: 6px; background: #ecf0f1; border-radius: 3px; overflow: hidden; margin: 10px 0; }
+        .progress-fill { height: 100%; background: #3498db; width: 0%; transition: width 0.3s ease; }
+        .message { padding: 12px; border-radius: 6px; margin: 15px 0; font-weight: 600; }
+        .message-success { background: #d4edda; color: #155724; border: 1px solid #c3e6cb; }
+        .message-error { background: #f8d7da; color: #721c24; border: 1px solid #f5c6cb; }
+        .form-actions { display: flex; gap: 15px; align-items: center; margin-top: 20px; }
+        .btn-secondary { background: #6c757d; }
+        .btn-secondary:hover { background: #5a6268; }
+        .status-queued { background: #17a2b8; color: white; }
+        .job-progress { margin: 10px 0; }
+        .progress-bar-job { width: 100%; height: 8px; background: #ecf0f1; border-radius: 4px; overflow: hidden; }
+        .progress-bar-job .progress-fill { height: 100%; background: #28a745; transition: width 0.3s ease; }
+        .progress-text { font-size: 12px; color: #666; margin-top: 5px; }
+        .job-item.processing { border-left: 4px solid #007bff; }
+        .job-item.completed { border-left: 4px solid #28a745; }
+        .job-item.error { border-left: 4px solid #dc3545; }
+        .queue-status { background: #e8f4fd; border: 1px solid #bee5eb; border-radius: 6px; padding: 15px; margin-bottom: 20px; }
+        .queue-status.processing { background: #d1ecf1; border-color: #b6d4da; }
+        .queue-info { font-weight: 600; color: #0c5460; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🎙️ YouTube TTS Automation</h1>
+            <p>Geração automática de áudio para roteiros em espanhol</p>
+        </div>
+
+        <div class="form-section">
+            <h2>Novo Roteiro</h2>
+            <form id="ttsForm">
+                <div class="form-group">
+                    <label for="scriptName">Nome do Roteiro:</label>
+                    <input type="text" id="scriptName" name="script_name" required placeholder="Ex: Video sobre IA - Episódio 1">
+                </div>
+                
+                <div class="form-group">
+                    <label for="scriptContent">Conteúdo do Roteiro:</label>
+                    <textarea id="scriptContent" name="script_content" required placeholder="Cole aqui o texto do seu roteiro em espanhol..."></textarea>
+                </div>
+                
+                <div class="form-group">
+                    <label for="speedControl">Velocidade da Voz:</label>
+                    <select id="speedControl" name="speed_factor">
+                        <option value="0.3">Muito Lenta (30%)</option>
+                        <option value="0.4">Lenta (40%)</option>
+                        <option value="0.5" selected>Normal Lenta (50%)</option>
+                        <option value="0.6">Moderada (60%)</option>
+                        <option value="0.7">Pouco Lenta (70%)</option>
+                        <option value="0.8">Quase Normal (80%)</option>
+                        <option value="1.0">Velocidade Original (100%)</option>
+                    </select>
+                </div>
+                
+                <div class="form-actions">
+                    <button type="submit" class="btn" id="submitBtn">🚀 Gerar Áudio</button>
+                    <button type="button" class="btn btn-secondary" id="clearBtn">🗑️ Limpar</button>
+                </div>
+            </form>
+            
+            <div id="messageArea"></div>
+            
+            <div class="loading" id="loading">
+                <p>Processando roteiro...</p>
+                <div class="progress-bar">
+                    <div class="progress-fill" id="progressFill"></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="jobs-section">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+                <h2>Fila de Processamento</h2>
+                <button class="btn btn-secondary btn-small" onclick="clearHistory()">🗑️ Limpar Histórico</button>
+            </div>
+            <div id="queueStatus" class="queue-status">
+                <span id="queueInfo">Carregando status da fila...</span>
+            </div>
+            <div id="jobsList">
+                {% for job in jobs %}
+                <div class="job-item" data-job-id="{{ job.id }}">
+                    <div class="job-header">
+                        <span class="job-name">{{ job.script_name }}</span>
+                        <span class="job-status status-{{ job.status }}">{{ job.status.upper() }}</span>
+                    </div>
+                    <div class="job-message">{{ job.message }}</div>
+                    <div class="job-actions">
+                        {% if job.status == 'completed' %}
+                        <button class="btn btn-success btn-small" onclick="downloadAudio('{{ job.id }}', '{{ job.script_name }}')">
+                            📥 Download
+                        </button>
+                        {% endif %}
+                        <small>{{ job.created_at }}</small>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let currentJobId = null;
+        let statusInterval = null;
+        let isProcessing = false;
+
+        // Aguardar DOM carregar completamente
+        document.addEventListener('DOMContentLoaded', function() {
+            console.log('DOM carregado');
+            
+            const form = document.getElementById('ttsForm');
+            const submitBtn = document.getElementById('submitBtn');
+            
+            if (!form || !submitBtn) {
+                console.error('Elementos não encontrados');
+                return;
+            }
+            
+            // Prevenir múltiplos submits
+            form.onsubmit = function(e) {
+                e.preventDefault();
+                e.stopPropagation();
+                
+                if (isProcessing) {
+                    console.log('Já processando...');
+                    return false;
+                }
+                
+                submitForm();
+                return false;
+            };
+            
+            // Também no botão
+            submitBtn.onclick = function(e) {
+                e.preventDefault();
+                e.stopPropagation();
+                
+                if (isProcessing) {
+                    console.log('Já processando...');
+                    return false;
+                }
+                
+                submitForm();
+                return false;
+            };
+            
+            // Botão limpar
+            const clearBtn = document.getElementById('clearBtn');
+            if (clearBtn) {
+                clearBtn.onclick = function() {
+                    clearForm();
+                };
+            }
+            
+            // Iniciar monitoramento da fila
+            startQueueMonitoring();
+            
+            // Limpar jobs órfãos automaticamente ao carregar
+            cleanOrphanJobs();
+        });
+
+        function startQueueMonitoring() {
+            // Atualizar status da fila a cada 3 segundos
+            setInterval(updateQueueStatus, 3000);
+            updateQueueStatus(); // Primeira atualização imediata
+        }
+
+        function updateQueueStatus() {
+            fetch('/queue/status')
+            .then(response => response.json())
+            .then(queueStatus => {
+                const queueInfo = document.getElementById('queueInfo');
+                const queueStatusDiv = document.getElementById('queueStatus');
+                
+                let statusText = '';
+                let statusClass = 'queue-status';
+                
+                if (queueStatus.is_processing) {
+                    statusText = `🔄 Processando: ${queueStatus.current_job || 'Job ativo'}`;
+                    statusClass += ' processing';
+                    
+                    if (queueStatus.queue_size > 0) {
+                        statusText += ` | 📋 ${queueStatus.queue_size} job(s) na fila`;
+                    }
+                } else if (queueStatus.queue_size > 0) {
+                    statusText = `⏳ ${queueStatus.queue_size} job(s) aguardando processamento`;
+                } else {
+                    statusText = `✅ Fila vazia - Pronto para novos jobs`;
+                }
+                
+                queueInfo.textContent = statusText;
+                queueStatusDiv.className = statusClass;
+            })
+            .catch(error => {
+                console.error('Erro ao atualizar status da fila:', error);
+                document.getElementById('queueInfo').textContent = '⚠️ Erro ao conectar com a fila';
+            });
+        }
+
+        function clearHistory() {
+            if (!confirm('Tem certeza que deseja limpar todo o histórico? Isso removerá todos os jobs concluídos e arquivos de áudio.')) {
+                return;
+            }
+            
+            fetch('/clear-history', { method: 'POST' })
+            .then(response => response.json())
+            .then(result => {
+                if (result.success) {
+                    showMessage(`✅ ${result.message}`, 'success');
+                    
+                    // Remover jobs concluídos/erro da interface
+                    const completedJobs = document.querySelectorAll('.job-item.completed, .job-item.error');
+                    completedJobs.forEach(job => job.remove());
+                    
+                    // Atualizar status da fila
+                    updateQueueStatus();
+                } else {
+                    showMessage(`❌ ${result.message}`, 'error');
+                }
+            })
+            .catch(error => {
+                console.error('Erro ao limpar histórico:', error);
+                showMessage('❌ Erro ao limpar histórico', 'error');
+            });
+        }
+
+        function showMessage(text, type) {
+            const messageArea = document.getElementById('messageArea');
+            messageArea.innerHTML = `<div class="message message-${type}">${text}</div>`;
+            
+            // Remover mensagem após 5 segundos
+            setTimeout(() => {
+                messageArea.innerHTML = '';
+            }, 5000);
+        }
+
+        function clearForm() {
+            document.getElementById('scriptName').value = '';
+            document.getElementById('scriptContent').value = '';
+            document.getElementById('speedControl').value = '0.5';
+            document.getElementById('messageArea').innerHTML = '';
+            console.log('Formulário limpo');
+        }
+
+        function addJobToList(jobId, scriptName, status, message) {
+            const jobsList = document.getElementById('jobsList');
+            
+            const jobItem = document.createElement('div');
+            jobItem.className = `job-item ${status}`;
+            jobItem.setAttribute('data-job-id', jobId);
+            
+            jobItem.innerHTML = `
+                <div class="job-header">
+                    <span class="job-name">${scriptName}</span>
+                    <span class="job-status status-${status}">${status.toUpperCase()}</span>
+                </div>
+                <div class="job-message">${message}</div>
+                <div class="job-progress">
+                    <div class="progress-bar-job">
+                        <div class="progress-fill" style="width: 0%"></div>
+                    </div>
+                    <div class="progress-text">Aguardando processamento...</div>
+                </div>
+                <div class="job-actions">
+                    <small>Agora mesmo</small>
+                </div>
+            `;
+            
+            // Adicionar no topo da lista
+            jobsList.insertBefore(jobItem, jobsList.firstChild);
+        }
+
+        function updateJobStatus(jobId, status, message) {
+            const jobItem = document.querySelector(`[data-job-id="${jobId}"]`);
+            if (jobItem) {
+                // Atualizar classe do item
+                jobItem.className = `job-item ${status}`;
+                
+                const statusElement = jobItem.querySelector('.job-status');
+                const messageElement = jobItem.querySelector('.job-message');
+                const progressFill = jobItem.querySelector('.progress-fill');
+                const progressText = jobItem.querySelector('.progress-text');
+                
+                if (statusElement) {
+                    statusElement.className = `job-status status-${status}`;
+                    statusElement.textContent = status.toUpperCase();
+                }
+                
+                if (messageElement) {
+                    messageElement.textContent = message;
+                }
+                
+                // Atualizar progresso baseado no status e mensagem
+                let progress = 0;
+                let progressMessage = message;
+                
+                if (status === 'queued') {
+                    progress = 5;
+                    progressMessage = 'Na fila de processamento...';
+                } else if (status === 'processing') {
+                    // Tentar extrair progresso da mensagem
+                    if (message.includes('Dividindo texto')) {
+                        progress = 10;
+                        progressMessage = 'Analisando texto...';
+                    } else if (message.includes('Processando') && message.includes('blocos')) {
+                        progress = 20;
+                        progressMessage = 'Iniciando geração de áudio...';
+                    } else if (message.includes('bloco')) {
+                        // Extrair progresso dos blocos
+                        const match = message.match(/bloco (\d+)\/(\d+)/);
+                        if (match) {
+                            const current = parseInt(match[1]);
+                            const total = parseInt(match[2]);
+                            progress = 20 + (current / total) * 60; // 20% a 80%
+                            progressMessage = `Gerando áudio: ${current}/${total} blocos`;
+                        } else {
+                            progress = 50;
+                        }
+                    } else if (message.includes('Juntando áudios')) {
+                        progress = 90;
+                        progressMessage = 'Finalizando áudio...';
+                    } else {
+                        progress = 30;
+                    }
+                } else if (status === 'completed') {
+                    progress = 100;
+                    progressMessage = 'Áudio gerado com sucesso!';
+                } else if (status === 'error') {
+                    progress = 0;
+                    progressMessage = 'Erro no processamento';
+                }
+                
+                // Atualizar barra de progresso
+                if (progressFill) {
+                    progressFill.style.width = progress + '%';
+                    
+                    // Mudar cor baseado no status
+                    if (status === 'error') {
+                        progressFill.style.background = '#dc3545';
+                    } else if (status === 'completed') {
+                        progressFill.style.background = '#28a745';
+                    } else {
+                        progressFill.style.background = '#007bff';
+                    }
+                }
+                
+                if (progressText) {
+                    progressText.textContent = progressMessage;
+                }
+                
+                // Se completado, adicionar botão de download
+                if (status === 'completed') {
+                    const actionsElement = jobItem.querySelector('.job-actions');
+                    if (actionsElement && !actionsElement.querySelector('.btn-success')) {
+                        const scriptName = jobItem.querySelector('.job-name').textContent;
+                        actionsElement.innerHTML = `
+                            <button class="btn btn-success btn-small" onclick="downloadAudio('${jobId}', '${scriptName}')">
+                                📥 Download
+                            </button>
+                            <small>Concluído</small>
+                        `;
+                    }
+                }
+            }
+        }
+
+        function submitForm() {
+            console.log('Enviando formulário...');
+            
+            const scriptName = document.getElementById('scriptName').value.trim();
+            const scriptContent = document.getElementById('scriptContent').value.trim();
+            const speedFactor = document.getElementById('speedControl').value;
+            
+            console.log('Nome:', scriptName);
+            console.log('Conteúdo length:', scriptContent.length);
+            console.log('Velocidade:', speedFactor);
+            
+            if (!scriptName) {
+                alert('Por favor, insira o nome do roteiro');
+                return;
+            }
+            
+            if (!scriptContent) {
+                alert('Por favor, insira o conteúdo do roteiro');
+                return;
+            }
+            
+            isProcessing = true;
+            const submitBtn = document.getElementById('submitBtn');
+            const loading = document.getElementById('loading');
+            
+            submitBtn.disabled = true;
+            submitBtn.textContent = 'Processando...';
+            loading.style.display = 'block';
+            
+            // Criar FormData
+            const formData = new FormData();
+            formData.append('script_name', scriptName);
+            formData.append('script_content', scriptContent);
+            formData.append('speed_factor', speedFactor);
+            
+            // Enviar requisição
+            fetch('/generate', {
+                method: 'POST',
+                body: formData
+            })
+            .then(response => response.json())
+            .then(result => {
+                console.log('Resultado:', result);
+                
+                if (result.job_id) {
+                    currentJobId = result.job_id;
+                    
+                    // Mostrar sucesso sem alert
+                    showMessage('✅ Roteiro adicionado à fila!', 'success');
+                    
+                    // Adicionar job à lista imediatamente
+                    addJobToList(result.job_id, scriptName, 'queued', result.message);
+                    
+                    // Iniciar polling
+                    startStatusPolling();
+                    
+                    // LIMPAR formulário automaticamente após enviar
+                    document.getElementById('scriptName').value = '';
+                    document.getElementById('scriptContent').value = '';
+                    document.getElementById('speedControl').value = '0.5';
+                    
+                    // Reabilitar botão
+                    submitBtn.disabled = false;
+                    submitBtn.textContent = '🚀 Gerar Áudio';
+                    loading.style.display = 'none';
+                    isProcessing = false;
+                    
+                } else {
+                    throw new Error(result.message || 'Erro desconhecido');
+                }
+            })
+            .catch(error => {
+                console.error('Erro:', error);
+                alert('Erro ao enviar: ' + error.message);
+                
+                submitBtn.disabled = false;
+                submitBtn.textContent = '🚀 Gerar Áudio';
+                loading.style.display = 'none';
+                isProcessing = false;
+            });
+        }
+
+        function startStatusPolling() {
+            // Não usar mais currentJobId - monitorar TODOS os jobs ativos
+            if (statusInterval) clearInterval(statusInterval);
+            
+            statusInterval = setInterval(() => {
+                updateAllJobsStatus();
+            }, 2000); // Verificar a cada 2 segundos
+        }
+
+        function updateAllJobsStatus() {
+            // Buscar todos os jobs que não estão completos ou com erro
+            const activeJobs = document.querySelectorAll('.job-item:not(.completed):not(.error)');
+            
+            activeJobs.forEach(jobElement => {
+                const jobId = jobElement.getAttribute('data-job-id');
+                if (jobId) {
+                    fetch(`/status/${jobId}`)
+                    .then(response => response.json())
+                    .then(job => {
+                        if (job.error) {
+                            // Job não existe mais - remover da interface
+                            console.log(`Job ${jobId} não encontrado - removendo da interface`);
+                            jobElement.remove();
+                            return;
+                        }
+                        
+                        console.log(`Job ${jobId} - Status:`, job.status, 'Message:', job.message);
+                        
+                        // Atualizar status na interface
+                        updateJobStatus(jobId, job.status, job.message);
+                        
+                        // Se completado, fazer download automático
+                        if (job.status === 'completed') {
+                            const scriptName = job.script_name || jobElement.querySelector('.job-name').textContent;
+                            
+                            // Download automático
+                            downloadAudio(jobId, scriptName);
+                            
+                            // Mostrar mensagem de sucesso
+                            showMessage(`🎉 ${scriptName} - Áudio baixado automaticamente!`, 'success');
+                            
+                        } else if (job.status === 'error') {
+                            // Mostrar mensagem de erro
+                            showMessage(`❌ ${job.script_name || 'Job'} - Erro: ${job.message}`, 'error');
+                        }
+                    })
+                    .catch(error => {
+                        console.error(`Erro ao verificar status do job ${jobId}:`, error);
+                        // Se erro 404, remover job da interface
+                        if (error.message.includes('404')) {
+                            jobElement.remove();
+                        }
+                    });
+                }
+            });
+        }
+
+        function cleanOrphanJobs() {
+            // Limpar jobs órfãos automaticamente ao carregar a página
+            fetch('/clean-orphans', { method: 'POST' })
+            .then(response => response.json())
+            .then(result => {
+                if (result.success && result.cleaned_jobs > 0) {
+                    console.log(`🧹 ${result.cleaned_jobs} jobs órfãos removidos automaticamente`);
+                    
+                    // Remover jobs órfãos da interface também
+                    const orphanJobs = document.querySelectorAll('.job-item[data-job-id]');
+                    orphanJobs.forEach(jobElement => {
+                        const jobStatus = jobElement.querySelector('.job-status');
+                        if (jobStatus && (jobStatus.textContent === 'PENDING' || jobStatus.textContent === 'QUEUED')) {
+                            // Verificar se job ainda existe
+                            const jobId = jobElement.getAttribute('data-job-id');
+                            fetch(`/status/${jobId}`)
+                            .then(response => response.json())
+                            .then(job => {
+                                if (job.error) {
+                                    jobElement.remove();
+                                }
+                            })
+                            .catch(() => {
+                                jobElement.remove();
+                            });
+                        }
+                    });
+                }
+            })
+            .catch(error => {
+                console.error('Erro ao limpar jobs órfãos:', error);
+            });
+        }
+
+        function downloadAudio(jobId, scriptName) {
+            const link = document.createElement('a');
+            link.href = `/download/${jobId}`;
+            link.download = `${scriptName}.wav`;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        }
+    </script>
+</body>
+</html>
